@@ -303,6 +303,7 @@ input[type="range"] { width: 100%; accent-color: var(--gold); }
         <button class="chip" type="button" data-value="piano">피아노</button>
         <button class="chip" type="button" data-value="box">오르골</button>
         <button class="chip" type="button" data-value="kalimba">칼림바</button>
+        <button class="chip" type="button" data-value="harp">하프</button>
       </div>
     </div>
     <div class="group">
@@ -370,7 +371,7 @@ input[type="range"] { width: 100%; accent-color: var(--gold); }
   if (XMAS) {
     document.documentElement.classList.add('xmas');
     $('#heroImg').src = 'assets/xmas.webp';
-    $('#heroImg').alt = '눈 내리는 밤, 산타의 썰매와 순록이 달을 가로지르고 반짝이는 트리 옆에서 빨간 목도리를 한 아기 순록이 잠든 그림';
+    $('#heroImg').alt = '눈 내리는 밤, 보름달 아래 반짝이는 크리스마스 트리와 눈 덮인 소나무, 따뜻한 가로등이 있는 그림';
     $('#sceneImg').src = 'assets/xmas.webp';
     $('.eyebrow').textContent = '메리 크리스마스 · 오늘 하루도 수고했어요';
     (function snowfall() {
@@ -440,7 +441,9 @@ input[type="range"] { width: 100%; accent-color: var(--gold); }
     const bar = o.bar || 4;
     const RH = bar === 3 ? [[2, 1], [1, 1, 1], [3], [1.5, 0.5, 1], [1, 2]] : [[2, 2], [1, 1, 2], [2, 1, 1], [1.5, 0.5, 2], [3, 1], [4], [1, 1, 1, 1]];
     const prog = o.prog.length < 8 ? [...o.prog, ...o.prog] : o.prog;
-    const phrase = []; let t = 0; let cur = Math.floor(pool.length / 2);
+    const notes = [], chords = []; let t = 0; let cur = Math.floor(pool.length / 2);
+    for (let pass = 0; pass < 2; pass++) {
+    const phrase = []; t = 0;
     prog.forEach((c) => {
       const ch = chordMidi(c), pcs = ch.map((m) => m % 12);
       if (o.style === 'arp') {
@@ -460,10 +463,10 @@ input[type="range"] { width: 100%; accent-color: var(--gold); }
       }
       t += bar;
     });
-    const notes = [], chords = [];
-    for (let pass = 0; pass < 2; pass++) {
-      phrase.forEach(([m, b]) => notes.push([m, b + pass * t, 1]));
-      prog.forEach((c, i) => chords.push([pass * t + i * bar, bar, c]));
+    // pass 2 is composed afresh (same chords, new melody / new broken-chord shape)
+    phrase.forEach(([m, b]) => notes.push([m, b + pass * t, 1]));
+    prog.forEach((c, i) => chords.push([pass * t + i * bar, bar, c]));
+    if (o.pattern) o.pattern = [...o.pattern].reverse();
     }
     return { title: o.title, desc: o.desc, bpm: o.bpm, beats: t * 2, notes, chords, vel: o.style === 'arp' ? 0.12 : o.style === 'drops' ? 0.16 : 0.19 };
   }
@@ -687,7 +690,8 @@ input[type="range"] { width: 100%; accent-color: var(--gold); }
   }
   function impulse(ctx, sec) {
     const n = Math.floor(sec * ctx.sampleRate); const b = ctx.createBuffer(2, n, ctx.sampleRate);
-    for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.2); }
+    const pre = Math.round(0.02 * ctx.sampleRate); // a little pre-delay makes the room feel larger
+    for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = pre; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.6); }
     return b;
   }
   // Soft felt piano: a few slightly stretched harmonics through a closing low-pass, longer ring for low notes
@@ -775,16 +779,54 @@ input[type="range"] { width: 100%; accent-color: var(--gold); }
     const kg = ctx.createGain(); kg.gain.value = vel * 0.5;
     src.connect(bp); bp.connect(kg); kg.connect(dest); src.start(t);
   }
-  async function renderMusic(track, inst) {
+  // Concert harp: a plucked gut string — a stack of harmonics, the upper ones fading first, long ring in the bass
+  function harp(ctx, dest, midi, t, vel) {
+    const f = hz(midi), dec = 2.4 + 4.2 * Math.pow(0.965, midi - 48);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vel, t + 0.003);
+    g.gain.exponentialRampToValueAtTime(vel * 0.5, t + 0.25);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dec);
+    g.connect(dest);
+    [1, 0.5, 0.32, 0.2, 0.12, 0.07, 0.04].forEach((amp, i) => {
+      const n = i + 1; if (f * n > 14000) return;
+      const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f * n * (1 + 0.0004 * n * n);
+      const og = ctx.createGain(); og.gain.setValueAtTime(amp, t); og.gain.exponentialRampToValueAtTime(amp * 0.003, t + dec / (1 + 0.7 * i));
+      o.connect(og); og.connect(g); o.start(t); o.stop(t + dec + 0.05);
+    });
+  }
+  // Short songs get a second, re-arranged pass so the loop doesn't repeat note for note:
+  // the tune moves up (when it sits low) and a broken-chord accompaniment replaces the held chords.
+  function arrange(track) {
+    const spb = 60 / track.bpm;
+    const base = { beats: track.beats, notes: track.notes.map(([m, b]) => [m, b, 1]), chords: track.chords.map(([b, d, c]) => [b, d, c, 0]) };
+    if (track.beats * spb >= 60 || !track.chords.length) return base;
+    const off = track.beats;
+    const ms = track.notes.map((n) => n[0]).sort((a, b) => a - b), median = ms[Math.floor(ms.length / 2)] || 72;
+    const up = median < 70 ? 12 : 0;
+    const notes = [...base.notes];
+    track.notes.forEach(([m, b]) => notes.push([m + up, b + off, 0.9]));
+    const step = track.bpm > 76 ? 1 : 0.5;
+    track.chords.forEach(([b, d, c]) => {
+      const tones = chordMidi(c).slice(1).map((x) => { while (x < 52) x += 12; while (x > 66) x -= 12; return x; }).sort((p, q) => p - q);
+      const pat = [0, 1, 2, 1];
+      for (let k = 0; k * step < d - 0.01; k++) notes.push([tones[pat[k % 4] % tones.length], b + off + k * step, 0.42]);
+    });
+    return { beats: track.beats * 2, notes, chords: [...base.chords, ...track.chords.map(([b, d, c]) => [b + off, d, c, 1])] };
+  }
+  async function renderMusic(track0, inst) {
+    const track = Object.assign({}, track0, arrange(track0));
     const box = inst === 'box';
-    const SR = 32000, spb = 60 / track.bpm, L = track.beats * spb, tail = 8;
+    // a lullaby wants to be slow, soft and spacious: ~8% slower, long dark reverb, rounded attacks
+    const SR = 32000, spb = 60 / (track.bpm * 0.92), L = track.beats * spb, tail = 10;
     const Ls = Math.round(L * SR);
     const ctx = new OAC(2, Ls + Math.round(tail * SR), SR);
     const master = ctx.createGain(); master.connect(ctx.destination);
-    const verb = ctx.createConvolver(); verb.buffer = impulse(ctx, 4.5);
-    const wet = ctx.createGain(); wet.gain.value = 0.5; verb.connect(wet); wet.connect(master);
-    const dry = ctx.createGain(); dry.gain.value = 0.75; dry.connect(master);
-    const bellBus = ctx.createBiquadFilter(); bellBus.type = 'lowpass'; bellBus.frequency.value = box ? 9000 : inst === 'kalimba' ? 6500 : 4200;
+    const verb = ctx.createConvolver(); verb.buffer = impulse(ctx, 6.5);
+    const verbTone = ctx.createBiquadFilter(); verbTone.type = 'lowpass'; verbTone.frequency.value = 3200;
+    const wet = ctx.createGain(); wet.gain.value = 0.95; verb.connect(verbTone); verbTone.connect(wet); wet.connect(master);
+    const dry = ctx.createGain(); dry.gain.value = 0.5; dry.connect(master);
+    const bellBus = ctx.createBiquadFilter(); bellBus.type = 'lowpass'; bellBus.frequency.value = box ? 6000 : inst === 'kalimba' ? 4500 : inst === 'harp' ? 5000 : 3000;
     bellBus.connect(dry); bellBus.connect(verb);
     const padBus = ctx.createBiquadFilter(); padBus.type = 'lowpass'; padBus.frequency.value = 1100;
     padBus.connect(dry); padBus.connect(verb);
@@ -793,17 +835,24 @@ input[type="range"] { width: 100%; accent-color: var(--gold); }
       // a real music box: everything sits up high on the comb, bass notes are plucked too, no sustained pads
       const ms = track.notes.map((n) => n[0]).sort((a, b) => a - b), median = ms[Math.floor(ms.length / 2)] || 72;
       const up = median < 77 ? 12 : 0;
-      track.notes.forEach(([m, b]) => tine(ctx, bellBus, Math.min(98, m + up), b * spb + 0.05, 0.2 * level));
-      track.chords.forEach(([b, d, c]) => { const root = chordMidi(c)[0]; tine(ctx, bellBus, root + 24, b * spb + 0.05, 0.13 * level); });
+      track.notes.forEach(([m, b, v]) => tine(ctx, bellBus, Math.min(98, m + up), b * spb + 0.05, 0.2 * level * v));
+      track.chords.forEach(([b, d, c, pass]) => { if (pass) return; const root = chordMidi(c)[0]; tine(ctx, bellBus, root + 24, b * spb + 0.05, 0.13 * level); });
     } else if (inst === 'kalimba') {
       // a 17-tine kalimba lives around C4–E6: keep the tune there, pluck the chord roots on the low tines
       const ms = track.notes.map((n) => n[0]).sort((a, b) => a - b), median = ms[Math.floor(ms.length / 2)] || 72;
       const shift = median < 67 ? 12 : median > 84 ? -12 : 0;
-      track.notes.forEach(([m, b]) => kalimba(ctx, bellBus, Math.min(88, m + shift), b * spb + 0.05, 0.2 * level));
-      track.chords.forEach(([b, d, c]) => { const root = chordMidi(c)[0]; let r = root + 12; while (r < 55) r += 12; kalimba(ctx, bellBus, r, b * spb + 0.05, 0.11 * level); });
+      track.notes.forEach(([m, b, v]) => kalimba(ctx, bellBus, Math.min(88, m + shift), b * spb + 0.05, 0.2 * level * v));
+      track.chords.forEach(([b, d, c, pass]) => { if (pass) return; const root = chordMidi(c)[0]; let r = root + 12; while (r < 55) r += 12; kalimba(ctx, bellBus, r, b * spb + 0.05, 0.11 * level); });
+    } else if (inst === 'harp') {
+      track.notes.forEach(([m, b, v]) => harp(ctx, bellBus, m, b * spb + 0.05, 0.2 * level * v));
+      // first pass: each chord is rolled upward from the bass, the way a harpist spreads it
+      track.chords.forEach(([b, d, c, pass]) => {
+        if (pass) return;
+        const ch = chordMidi(c); ch.forEach((m, i) => harp(ctx, bellBus, i === 0 ? m : m - 12 + (m - 12 < 50 ? 12 : 0), b * spb + 0.05 + i * 0.045, (i === 0 ? 0.12 : 0.08) * level));
+      });
     } else {
-      track.notes.forEach(([m, b]) => piano(ctx, bellBus, m, b * spb + 0.05, 0.2 * level));
-      track.chords.forEach(([b, d, c]) => pad(ctx, padBus, chordMidi(c), b * spb + 0.05, d * spb));
+      track.notes.forEach(([m, b, v]) => piano(ctx, bellBus, m, b * spb + 0.05, 0.2 * level * v));
+      track.chords.forEach(([b, d, c, pass]) => { if (!pass) pad(ctx, padBus, chordMidi(c), b * spb + 0.05, d * spb); });
     }
     const buf = await renderCtx(ctx);
     const chs = [buf.getChannelData(0), buf.getChannelData(1)].map((d) => {
@@ -811,7 +860,7 @@ input[type="range"] { width: 100%; accent-color: var(--gold); }
       for (let i = Ls; i < d.length && i - Ls < Ls; i++) out[i - Ls] += d[i]; // fold the tail onto the start: seamless loop
       return out;
     });
-    normalizePeak(chs, 0.8);
+    normalizePeak(chs, 0.55);
     return wav(chs, SR);
   }
   function renderAmb(kind) {
@@ -952,7 +1001,7 @@ input[type="range"] { width: 100%; accent-color: var(--gold); }
   musicEl.addEventListener('ended', () => {
     if (!state.playing || musicEl.src === SILENT) return;
     plays++;
-    const need = Math.max(2, Math.ceil(MIN_SONG_SEC / (musicEl.duration || 45)));
+    const need = Math.max(1, Math.round(MIN_SONG_SEC / (musicEl.duration || 45)));
     if (plays < need) { mine(musicEl); musicEl.currentTime = 0; musicEl.play().catch(() => {}); }
     else playIndex(qi + 1).catch(() => {});
   });
@@ -1114,7 +1163,7 @@ input[type="range"] { width: 100%; accent-color: var(--gold); }
     '지금은 아무것도 하지 않아도 괜찮아요',
     '이불의 무게와 따뜻함을 느껴봐요',
     '고양이처럼 동그랗게 몸을 말고 포근하게',
-    ...(XMAS ? ['산타 할아버지는 푹 잠든 사람에게 찾아온대요', '트리 불빛처럼 마음이 따뜻해지는 밤이에요'] : []),
+    ...(XMAS ? ['트리 불빛처럼 마음이 따뜻해지는 밤이에요'] : []),
   ];
   function breathe(i, left) {
     if (!state.playing) return;

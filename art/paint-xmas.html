@@ -1,9 +1,8 @@
 <!doctype html>
-<!-- Paints the Christmas artwork: Santa's sleigh across the moon, a lit tree, and a sleeping reindeer (art/reindeer-cut.png).
+<!-- Paints the Christmas artwork: a snowy night with the moon, a lit tree, snow-laden pines and a lantern.
      Run art/render.js to export assets/xmas.webp. -->
 <meta charset="utf-8">
 <canvas id="c" width="1200" height="900"></canvas>
-<img id="cat" src="reindeer-cut.png" hidden>
 <script>
 const W = 1200, H = 900;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
@@ -11,7 +10,6 @@ let seed = 1225;
 const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
-const SIL = '#0B0E26';
 const MOON = { x: 300, y: 205, r: 100 };
 const TREE = { x: 865, top: 178, tiers: 6 };
 const GROUND = (x) => 648 + Math.sin(x / 260) * 14 + Math.sin(x / 97) * 4;
@@ -36,55 +34,6 @@ function sky() {
   ctx.save(); ctx.globalAlpha = 0.1; ctx.fillStyle = '#A8987A';
   [[-30, -20, 18], [25, 30, 14], [10, -40, 8], [-35, 35, 11], [40, -10, 7]].forEach(([dx, dy, r]) => { ctx.beginPath(); ctx.arc(MOON.x + dx, MOON.y + dy, r, 0, 7); ctx.fill(); });
   ctx.restore();
-}
-function reindeer(x, y, s, phase) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.rotate(-0.12);
-  ctx.fillStyle = SIL; ctx.strokeStyle = SIL; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  ctx.beginPath(); ctx.ellipse(0, 0, 34, 13, -0.05, 0, 7); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(20, -9); ctx.quadraticCurveTo(33, -18, 40, -35); ctx.lineTo(49, -31); ctx.quadraticCurveTo(41, -12, 30, 3); ctx.closePath(); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(49, -36, 10, 6.5, 0.35, 0, 7); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(58, -32, 6.5, 4.2, 0.45, 0, 7); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(41, -42, 6, 2.2, -0.7, 0, 7); ctx.fill();
-  ctx.lineWidth = 2.4; ctx.beginPath();
-  ctx.moveTo(45, -41); ctx.quadraticCurveTo(40, -60, 29, -68); ctx.moveTo(41, -53); ctx.lineTo(32, -55); ctx.moveTo(37, -61); ctx.lineTo(41, -70);
-  ctx.moveTo(48, -41); ctx.quadraticCurveTo(52, -58, 46, -70); ctx.moveTo(49, -54); ctx.lineTo(57, -60); ctx.stroke();
-  ctx.lineWidth = 4.2;
-  const leg = (a, b, c) => { ctx.beginPath(); ctx.moveTo(...a); ctx.quadraticCurveTo(...b, ...c); ctx.stroke(); };
-  const p = phase * 4;
-  leg([24, 7], [38, 14 + p], [48, 8 + p]); leg([17, 9], [30, 21], [38, 19]);
-  leg([-24, 6], [-38, 14 - p], [-52, 12 - p]); leg([-18, 9], [-30, 21], [-44, 23]);
-  ctx.beginPath(); ctx.ellipse(-35, -5, 6, 3, -0.6, 0, 7); ctx.fill();
-  ctx.restore();
-}
-function sleigh(x, y, s) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.rotate(-0.1);
-  ctx.fillStyle = SIL; ctx.strokeStyle = SIL; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  ctx.lineWidth = 3.4; ctx.beginPath();
-  ctx.moveTo(-64, 24); ctx.lineTo(40, 24); ctx.quadraticCurveTo(64, 24, 61, 6); ctx.quadraticCurveTo(58, -3, 51, 3);
-  ctx.moveTo(-42, 24); ctx.lineTo(-42, 12); ctx.moveTo(22, 24); ctx.lineTo(22, 12); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(-68, -16); ctx.quadraticCurveTo(-74, 8, -52, 13); ctx.lineTo(30, 13); ctx.quadraticCurveTo(48, 11, 50, -6);
-  ctx.quadraticCurveTo(50, -15, 41, -13); ctx.lineTo(10, -7); ctx.lineTo(-40, -7); ctx.quadraticCurveTo(-46, -26, -68, -16); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(-40, -20, 19, 17, 0.2, 0, 7); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(-46, -36); ctx.lineTo(-40, -44); ctx.lineTo(-34, -36); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(-8, -19, 16, 15, 0, 0, 7); ctx.fill();
-  ctx.beginPath(); ctx.arc(-4, -39, 8.5, 0, 7); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(1, -33, 7, 7, 0.3, 0, 7); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(-13, -43); ctx.quadraticCurveTo(-4, -52, 6, -45); ctx.quadraticCurveTo(14, -56, 20, -52); ctx.lineTo(4, -41); ctx.fill();
-  ctx.beginPath(); ctx.arc(21, -51, 4.2, 0, 7); ctx.fill();
-  ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-2, -25); ctx.quadraticCurveTo(12, -30, 24, -22); ctx.stroke();
-  ctx.restore();
-}
-function flight() {
-  const deer = [[352, 196, 0.95, 1], [432, 180, 0.95, -1], [512, 164, 0.95, 1]];
-  ctx.save(); ctx.strokeStyle = SIL; ctx.lineWidth = 1.4; ctx.beginPath();
-  ctx.moveTo(272, 202); deer.forEach(([x, y]) => ctx.quadraticCurveTo(x - 40, y + 14, x + 18, y - 6)); ctx.stroke(); ctx.restore();
-  sleigh(248, 220, 1);
-  deer.forEach(([x, y, s, ph]) => reindeer(x, y, s, ph));
-  // stardust trail behind the sleigh
-  for (let i = 0; i < 70; i++) {
-    const t = rnd(); const x = 190 - t * 260 + (rnd() - 0.5) * 30, y = 238 + t * 70 + (rnd() - 0.5) * 26;
-    ctx.fillStyle = `rgba(255,226,160,${(1 - t) * (0.35 + rnd() * 0.5)})`; ctx.beginPath(); ctx.arc(x, y, 0.8 + rnd() * 1.6, 0, 7); ctx.fill();
-  }
 }
 
 /* ---------- landscape ---------- */
@@ -227,21 +176,38 @@ function gifts() {
   gift(1020, 722, 58, 44, ['#2E7D5B', '#174734'], '#F4EEE0');
   gift(712, 712, 62, 48, ['#E6D3A3', '#A88F5A'], '#B3263A');
 }
-function cat() {
-  const img = document.getElementById('cat');
-  // little plaid blanket under the cat
-  ctx.save(); ctx.translate(548, 776);
-  ctx.beginPath(); ctx.ellipse(0, 0, 215, 34, -0.02, 0, 7); ctx.clip();
-  ctx.fillStyle = '#9E2638'; ctx.fillRect(-230, -40, 460, 80);
-  ctx.globalAlpha = 0.35; ctx.fillStyle = '#1F5A41';
-  for (let x = -230; x < 230; x += 28) ctx.fillRect(x, -40, 10, 80);
-  for (let y = -40; y < 40; y += 14) ctx.fillRect(-230, y, 460, 5);
-  ctx.globalAlpha = 1; const sh = ctx.createLinearGradient(0, -30, 0, 30); sh.addColorStop(0, 'rgba(255,255,255,0.12)'); sh.addColorStop(1, 'rgba(0,0,0,0.35)');
-  ctx.fillStyle = sh; ctx.fillRect(-230, -40, 460, 80);
+// snow-laden pines and a warm lantern fill the left of the scene
+function pine(x, base, h) {
+  const layers = 5;
+  for (let k = 0; k < layers; k++) {
+    const t = k / (layers - 1), top = base - h + t * h * 0.72, bot = top + h * 0.34, hw = h * (0.13 + t * 0.2);
+    const g = ctx.createLinearGradient(x - hw, top, x + hw, bot); g.addColorStop(0, '#2C5E48'); g.addColorStop(1, '#0F2E22');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x, top); ctx.quadraticCurveTo(x - hw * 0.4, top + (bot - top) * 0.6, x - hw, bot);
+    ctx.quadraticCurveTo(x, bot - 10, x + hw, bot); ctx.quadraticCurveTo(x + hw * 0.4, top + (bot - top) * 0.6, x, top); ctx.fill();
+    const sg = ctx.createLinearGradient(x, top, x, top + 20); sg.addColorStop(0, '#FFFFFF'); sg.addColorStop(1, '#B8C3EA');
+    // snow only on the upper slope of each layer, a scalloped edge where it ends
+    const sb = top + (bot - top) * 0.45, sw = hw * 0.55;
+    ctx.fillStyle = sg; ctx.beginPath(); ctx.moveTo(x, top - 1); ctx.quadraticCurveTo(x - sw * 0.5, top + (sb - top) * 0.6, x - sw, sb + 4);
+    ctx.quadraticCurveTo(x - sw * 0.5, sb - 6, x, sb + 2); ctx.quadraticCurveTo(x + sw * 0.5, sb - 6, x + sw, sb + 4);
+    ctx.quadraticCurveTo(x + sw * 0.5, top + (sb - top) * 0.6, x, top - 1); ctx.fill();
+    ctx.fillStyle = 'rgba(235,240,255,0.9)';
+    for (let q = 0; q < 4; q++) { const u = (q / 3) * 2 - 1; ctx.beginPath(); ctx.ellipse(x + u * hw * 0.8, bot - 4 - Math.abs(u) * 2, hw * 0.12, 3, 0, 0, 7); ctx.fill(); }
+  }
+  ctx.fillStyle = '#3B2618'; ctx.fillRect(x - h * 0.03, base - 6, h * 0.06, 14);
+}
+function grove() {
+  ctx.save(); ctx.filter = 'blur(14px)'; ctx.fillStyle = 'rgba(20,20,60,0.35)';
+  ctx.beginPath(); ctx.ellipse(330, 770, 330, 26, 0, 0, 7); ctx.fill(); ctx.restore();
+  pine(560, 728, 210); pine(120, 772, 330); pine(300, 752, 270); pine(452, 790, 170);
+  // lantern on a post, its glow spilling on the snow
+  ctx.fillStyle = '#1B1A2C'; ctx.fillRect(668, 640, 7, 130);
+  ctx.fillRect(656, 618, 31, 26);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  glow(671, 631, 150, '255,190,110', 0.35); glow(671, 631, 26, '255,220,160', 0.9);
+  glow(671, 770, 120, '255,180,100', 0.16);
   ctx.restore();
-  ctx.drawImage(img, 0, 0, 1200, 900, 262, 470, 1200 * 0.43, 900 * 0.43);
-  // warm tree light on the cat's right side
-  ctx.save(); ctx.globalCompositeOperation = 'soft-light'; glow(700, 690, 180, '255,190,120', 0.5); ctx.restore();
+  ctx.fillStyle = '#FFE2A6'; ctx.fillRect(661, 623, 21, 16);
+  ctx.fillStyle = '#F3F6FF'; ctx.beginPath(); ctx.ellipse(671, 617, 20, 5, 0, 0, 7); ctx.fill();
 }
 function snowfall() {
   for (let i = 0; i < 360; i++) {
@@ -262,8 +228,6 @@ function finish() {
   for (let i = 0; i < d.length; i += 4) { const n = (rnd() - 0.5) * 8; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
   ctx.putImageData(img, 0, 0);
 }
-document.getElementById('cat').decode().then(() => {
-  sky(); flight(); hills(); snowGround(); tree(); gifts(); cat(); snowfall(); finish();
-  window.done = true;
-});
+sky(); hills(); snowGround(); tree(); gifts(); grove(); snowfall(); finish();
+window.done = true;
 </script>
