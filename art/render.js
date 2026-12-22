@@ -1,4 +1,4 @@
-// Renders the artwork: assets/cat.webp (everyday) and assets/xmas.webp (Christmas season).
+// Renders the everyday artwork, assets/cat.webp. (assets/xmas.webp is a picture supplied by the user.)
 // Usage: node art/render.js [previewDir]
 const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path');
 const dir = __dirname, out = path.join(dir, '..', 'assets'), preview = process.argv[2];
@@ -13,8 +13,5 @@ const save = (url, file) => fs.writeFileSync(file, Buffer.from(url.split(',')[1]
   const b = await chromium.launch({ args: ['--allow-file-access-from-files'] }); const p = await b.newPage({ viewport: { width: 1200, height: 900 } });
   await paint(p, 'paint-cat.html');
   save(await p.evaluate(() => document.getElementById('c').toDataURL('image/webp', 0.86)), path.join(out, 'cat.webp'));
-  await paint(p, 'paint-xmas.html');
-  save(await p.evaluate(() => document.getElementById('c').toDataURL('image/webp', 0.86)), path.join(out, 'xmas.webp'));
-  if (preview) await p.locator('#c').screenshot({ path: path.join(preview, 'xmas.png') });
   await b.close();
 })();

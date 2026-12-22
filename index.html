@@ -16,7 +16,7 @@
 <!--/PWA-->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Jua&display=swap">
 <style>
 /* Layout: a moonlit bedroom. The painting is the hero and the start button; the playlist sits below on dark velvet cards
    with hairline gold rules. Night view: the painting fills the screen and slowly breathes. Deliberately one dark look. */
@@ -114,13 +114,39 @@ h1 {
 .start-btn.loading::before { border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; width: 14px; height: 14px; animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* Christmas season (Nov 20 – Jan 6): berry-red accents and falling snow */
+/* Christmas season (Nov 20 – Jan 6): a warm room by the fireplace — cocoa browns, cream, golden fairy lights,
+   berry-red accents, a round friendly title, and falling snow */
+.xmas {
+  --night: #22120D;
+  --velvet: #3A2018;
+  --plum: #5A2E20;
+  --card: rgba(255, 236, 214, 0.06);
+  --ink: #FFF2E4;
+  --muted: #D8BBA5;
+  --gold: #F3C47E;
+  --gold-soft: rgba(243, 196, 126, 0.16);
+  --line: rgba(243, 196, 126, 0.3);
+}
+.xmas #home {
+  background:
+    radial-gradient(90% 45% at 50% 0%, rgba(150, 70, 40, 0.75) 0%, rgba(150, 70, 40, 0) 70%),
+    radial-gradient(50% 30% at 100% 35%, rgba(255, 170, 90, 0.16), rgba(255, 170, 90, 0) 70%),
+    radial-gradient(50% 30% at 0% 60%, rgba(255, 190, 110, 0.1), rgba(255, 190, 110, 0) 70%),
+    var(--night);
+}
+.xmas h1 { font-family: "Jua", var(--font-display); font-weight: 400; letter-spacing: 0.02em; font-size: clamp(34px, 9.5vw, 44px); }
+.xmas .hero { aspect-ratio: 1312 / 1199; border-color: rgba(255, 210, 160, 0.35); box-shadow: 0 30px 60px -24px rgba(0, 0, 0, 0.75), 0 0 0 6px rgba(255, 190, 120, 0.08), 0 0 60px -10px rgba(255, 170, 90, 0.35); }
+.xmas .panel { background: var(--card); border-color: rgba(255, 220, 190, 0.12); }
+.xmas .song[aria-pressed="true"] { background: rgba(214, 72, 72, 0.2); border-color: rgba(214, 72, 72, 0.55); }
+.xmas .song[aria-pressed="true"]::before { background-color: #D64848; border-color: #D64848; }
+.xmas .cat-head, .xmas .link-btn { color: #F6B9A4; }
+.xmas .battery-row { background: rgba(214, 72, 72, 0.12); }
 .snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
 .xmas .eyebrow { color: #EBA9AE; }
 .xmas .start-btn { background: linear-gradient(180deg, #D65563, var(--berry-deep)); color: #FFF6EC; box-shadow: 0 12px 30px -10px rgba(200, 65, 79, 0.6); }
 .xmas .panel { border-top: 2px solid rgba(200, 65, 79, 0.45); }
 .xmas .chip[aria-pressed="true"] { background: var(--berry); border-color: var(--berry); color: #FFF6EC; }
-.xmas .scene img { object-position: 57% 50%; }
+.xmas .scene img { object-position: 66% 50%; }
 .start-hint { margin: -8px 0 0; color: var(--muted); font-size: 14px; text-align: center; min-height: 1.6em; }
 
 .settings { width: 100%; max-width: 520px; display: grid; gap: 14px; }
@@ -304,6 +330,9 @@ input[type="range"] { width: 100%; accent-color: var(--gold); }
         <button class="chip" type="button" data-value="box">오르골</button>
         <button class="chip" type="button" data-value="kalimba">칼림바</button>
         <button class="chip" type="button" data-value="harp">하프</button>
+        <button class="chip" type="button" data-value="daegeum">대금</button>
+        <button class="chip" type="button" data-value="sogeum">소금</button>
+        <button class="chip" type="button" data-value="whistle">틴휘슬</button>
       </div>
     </div>
     <div class="group">
@@ -371,7 +400,7 @@ input[type="range"] { width: 100%; accent-color: var(--gold); }
   if (XMAS) {
     document.documentElement.classList.add('xmas');
     $('#heroImg').src = 'assets/xmas.webp';
-    $('#heroImg').alt = '눈 내리는 밤, 보름달 아래 반짝이는 크리스마스 트리와 눈 덮인 소나무, 따뜻한 가로등이 있는 그림';
+    $('#heroImg').alt = '눈 내리는 창가의 따뜻한 방, 반짝이는 트리와 선물 옆에서 산타 모자와 빨간 목도리를 한 아기 순록이 잠든 그림';
     $('#sceneImg').src = 'assets/xmas.webp';
     $('.eyebrow').textContent = '메리 크리스마스 · 오늘 하루도 수고했어요';
     (function snowfall() {
@@ -795,22 +824,61 @@ input[type="range"] { width: 100%; accent-color: var(--gold); }
       o.connect(og); og.connect(g); o.start(t); o.stop(t + dec + 0.05);
     });
   }
+  // Breath-blown flutes: sustained harmonics with breath noise, a delayed vibrato and (for the daegeum)
+  // a small scoop into each note and the buzzing 청 membrane
+  const WINDS = {
+    daegeum: { harm: [[1, 1], [2, 0.38], [3, 0.24], [4, 0.09], [5, 0.07]], att: 0.1, rel: 0.4, vibRate: 4.4, vibCents: 30, vibDelay: 0.35, breath: 0.11, buzz: 0.05, scoop: 70, median: 70 },
+    sogeum: { harm: [[1, 1], [2, 0.2], [3, 0.07]], att: 0.05, rel: 0.28, vibRate: 5.4, vibCents: 18, vibDelay: 0.25, breath: 0.06, buzz: 0, scoop: 30, median: 83 },
+    whistle: { harm: [[1, 1], [2, 0.13], [3, 0.04]], att: 0.03, rel: 0.18, vibRate: 5.8, vibCents: 11, vibDelay: 0.4, breath: 0.045, buzz: 0, scoop: 0, median: 81 },
+  };
+  let breathBuf = null;
+  function wind(ctx, dest, midi, t, len, vel, o) {
+    const f = hz(midi); len = Math.max(0.2, len);
+    const end = t + len + o.rel;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vel, t + o.att);
+    g.gain.setValueAtTime(vel * 0.9, t + Math.max(o.att, len - 0.05)); g.gain.linearRampToValueAtTime(0, end);
+    g.connect(dest);
+    const lfo = ctx.createOscillator(); lfo.frequency.value = o.vibRate;
+    const depth = ctx.createGain(); depth.gain.setValueAtTime(0, t); depth.gain.setValueAtTime(0, t + o.vibDelay); depth.gain.linearRampToValueAtTime(o.vibCents, t + o.vibDelay + 0.5);
+    lfo.connect(depth); lfo.start(t); lfo.stop(end + 0.05);
+    o.harm.forEach(([n, amp]) => {
+      if (f * n > 15000) return;
+      const osc = ctx.createOscillator(); osc.type = 'sine'; osc.frequency.value = f * n;
+      if (o.scoop) { osc.detune.setValueAtTime(-o.scoop, t); osc.detune.linearRampToValueAtTime(0, t + 0.14); }
+      depth.connect(osc.detune);
+      const og = ctx.createGain(); og.gain.value = amp; osc.connect(og); og.connect(g);
+      osc.start(t); osc.stop(end + 0.05);
+    });
+    if (!breathBuf || breathBuf.sampleRate !== ctx.sampleRate) {
+      breathBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+      const d = breathBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const air = (freq, q, amp) => {
+      const src = ctx.createBufferSource(); src.buffer = breathBuf; src.loop = true;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = freq; bp.Q.value = q;
+      const ag = ctx.createGain(); ag.gain.value = amp;
+      src.connect(bp); bp.connect(ag); ag.connect(g); src.start(t, Math.random()); src.stop(end + 0.05);
+    };
+    air(Math.min(9000, f * 1.6), 1.2, o.breath * 6);
+    if (o.buzz) air(2300, 3, o.buzz * 8);
+  }
   // Short songs get a second, re-arranged pass so the loop doesn't repeat note for note:
   // the tune moves up (when it sits low) and a broken-chord accompaniment replaces the held chords.
   function arrange(track) {
     const spb = 60 / track.bpm;
-    const base = { beats: track.beats, notes: track.notes.map(([m, b]) => [m, b, 1]), chords: track.chords.map(([b, d, c]) => [b, d, c, 0]) };
+    const base = { beats: track.beats, notes: track.notes.map(([m, b]) => [m, b, 1, 'm']), chords: track.chords.map(([b, d, c]) => [b, d, c, 0]) };
     if (track.beats * spb >= 60 || !track.chords.length) return base;
     const off = track.beats;
     const ms = track.notes.map((n) => n[0]).sort((a, b) => a - b), median = ms[Math.floor(ms.length / 2)] || 72;
     const up = median < 70 ? 12 : 0;
     const notes = [...base.notes];
-    track.notes.forEach(([m, b]) => notes.push([m + up, b + off, 0.9]));
+    track.notes.forEach(([m, b]) => notes.push([m + up, b + off, 0.9, 'm']));
     const step = track.bpm > 76 ? 1 : 0.5;
     track.chords.forEach(([b, d, c]) => {
       const tones = chordMidi(c).slice(1).map((x) => { while (x < 52) x += 12; while (x > 66) x -= 12; return x; }).sort((p, q) => p - q);
       const pat = [0, 1, 2, 1];
-      for (let k = 0; k * step < d - 0.01; k++) notes.push([tones[pat[k % 4] % tones.length], b + off + k * step, 0.42]);
+      for (let k = 0; k * step < d - 0.01; k++) notes.push([tones[pat[k % 4] % tones.length], b + off + k * step, 0.42, 'a']);
     });
     return { beats: track.beats * 2, notes, chords: [...base.chords, ...track.chords.map(([b, d, c]) => [b + off, d, c, 1])] };
   }
@@ -826,7 +894,7 @@ input[type="range"] { width: 100%; accent-color: var(--gold); }
     const verbTone = ctx.createBiquadFilter(); verbTone.type = 'lowpass'; verbTone.frequency.value = 3200;
     const wet = ctx.createGain(); wet.gain.value = 0.95; verb.connect(verbTone); verbTone.connect(wet); wet.connect(master);
     const dry = ctx.createGain(); dry.gain.value = 0.5; dry.connect(master);
-    const bellBus = ctx.createBiquadFilter(); bellBus.type = 'lowpass'; bellBus.frequency.value = box ? 6000 : inst === 'kalimba' ? 4500 : inst === 'harp' ? 5000 : 3000;
+    const bellBus = ctx.createBiquadFilter(); bellBus.type = 'lowpass'; bellBus.frequency.value = box ? 6000 : inst === 'kalimba' ? 4500 : inst === 'harp' ? 5000 : WINDS[inst] ? 5500 : 3000;
     bellBus.connect(dry); bellBus.connect(verb);
     const padBus = ctx.createBiquadFilter(); padBus.type = 'lowpass'; padBus.frequency.value = 1100;
     padBus.connect(dry); padBus.connect(verb);
@@ -843,6 +911,19 @@ input[type="range"] { width: 100%; accent-color: var(--gold); }
       const shift = median < 67 ? 12 : median > 84 ? -12 : 0;
       track.notes.forEach(([m, b, v]) => kalimba(ctx, bellBus, Math.min(88, m + shift), b * spb + 0.05, 0.2 * level * v));
       track.chords.forEach(([b, d, c, pass]) => { if (pass) return; const root = chordMidi(c)[0]; let r = root + 12; while (r < 55) r += 12; kalimba(ctx, bellBus, r, b * spb + 0.05, 0.11 * level); });
+    } else if (WINDS[inst]) {
+      // the flute sings the tune; a soft pad and, on the second pass, a gentle plucked accompaniment
+      const o = WINDS[inst];
+      const mel = track.notes.filter((n) => n[3] === 'm').sort((p, q) => p[1] - q[1]);
+      const ms = mel.map((n) => n[0]).sort((a, b) => a - b), median = ms[Math.floor(ms.length / 2)] || 72;
+      const shift = Math.round((o.median - median) / 12) * 12;
+      mel.forEach(([m, b, v], i) => {
+        let j = i + 1; while (j < mel.length && mel[j][1] <= b + 0.01) j++;
+        const gap = j < mel.length ? mel[j][1] - b : 2;
+        wind(ctx, bellBus, m + shift, b * spb + 0.05, Math.min(gap, 3) * spb * 0.95, 0.16 * level * v, o);
+      });
+      track.notes.forEach(([m, b, v, role]) => { if (role === 'a') harp(ctx, bellBus, m, b * spb + 0.05, 0.1 * level * v); });
+      track.chords.forEach(([b, d, c, pass]) => { if (!pass) pad(ctx, padBus, chordMidi(c), b * spb + 0.05, d * spb); });
     } else if (inst === 'harp') {
       track.notes.forEach(([m, b, v]) => harp(ctx, bellBus, m, b * spb + 0.05, 0.2 * level * v));
       // first pass: each chord is rolled upward from the bass, the way a harpist spreads it
