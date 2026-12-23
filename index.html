@@ -827,9 +827,9 @@ input[type="range"] { width: 100%; accent-color: var(--gold); }
   // Breath-blown flutes: sustained harmonics with breath noise, a delayed vibrato and (for the daegeum)
   // a small scoop into each note and the buzzing 청 membrane
   const WINDS = {
-    daegeum: { harm: [[1, 1], [2, 0.38], [3, 0.24], [4, 0.09], [5, 0.07]], att: 0.1, rel: 0.4, vibRate: 4.4, vibCents: 30, vibDelay: 0.35, breath: 0.11, buzz: 0.05, scoop: 70, median: 70 },
-    sogeum: { harm: [[1, 1], [2, 0.2], [3, 0.07]], att: 0.05, rel: 0.28, vibRate: 5.4, vibCents: 18, vibDelay: 0.25, breath: 0.06, buzz: 0, scoop: 30, median: 83 },
-    whistle: { harm: [[1, 1], [2, 0.13], [3, 0.04]], att: 0.03, rel: 0.18, vibRate: 5.8, vibCents: 11, vibDelay: 0.4, breath: 0.045, buzz: 0, scoop: 0, median: 81 },
+    daegeum: { harm: [[1, 1], [2, 0.32], [3, 0.16], [4, 0.05]], att: 0.1, rel: 0.4, vibRate: 4.4, vibCents: 26, vibDelay: 0.35, breath: 0.05, scoop: 60, median: 70 },
+    sogeum: { harm: [[1, 1], [2, 0.16], [3, 0.05]], att: 0.05, rel: 0.28, vibRate: 5.4, vibCents: 16, vibDelay: 0.25, breath: 0.035, scoop: 25, median: 83 },
+    whistle: { harm: [[1, 1], [2, 0.11], [3, 0.03]], att: 0.03, rel: 0.18, vibRate: 5.8, vibCents: 10, vibDelay: 0.4, breath: 0.03, scoop: 0, median: 81 },
   };
   let breathBuf = null;
   function wind(ctx, dest, midi, t, len, vel, o) {
@@ -854,14 +854,13 @@ input[type="range"] { width: 100%; accent-color: var(--gold); }
       breathBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
       const d = breathBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
-    const air = (freq, q, amp) => {
-      const src = ctx.createBufferSource(); src.buffer = breathBuf; src.loop = true;
-      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = freq; bp.Q.value = q;
-      const ag = ctx.createGain(); ag.gain.value = amp;
-      src.connect(bp); bp.connect(ag); ag.connect(g); src.start(t, Math.random()); src.stop(end + 0.05);
-    };
-    air(Math.min(9000, f * 1.6), 1.2, o.breath * 6);
-    if (o.buzz) air(2300, 3, o.buzz * 8);
+    // just a soft puff of air as the note starts, tuned close to the pitch, then almost nothing:
+    // a steady hiss under every note sounded like noise
+    const src = ctx.createBufferSource(); src.buffer = breathBuf; src.loop = true;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = Math.min(6000, f * 2); bp.Q.value = 4;
+    const ag = ctx.createGain();
+    ag.gain.setValueAtTime(o.breath, t); ag.gain.exponentialRampToValueAtTime(o.breath * 0.08, t + 0.18);
+    src.connect(bp); bp.connect(ag); ag.connect(g); src.start(t, Math.random()); src.stop(end + 0.05);
   }
   // Short songs get a second, re-arranged pass so the loop doesn't repeat note for note:
   // the tune moves up (when it sits low) and a broken-chord accompaniment replaces the held chords.
