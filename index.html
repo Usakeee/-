@@ -882,66 +882,100 @@ input[type="range"] { width: 100%; accent-color: var(--gold); }
     });
     return { beats: track.beats * 2, notes, chords: [...base.chords, ...track.chords.map(([b, d, c]) => [b + off, d, c, 1])] };
   }
+  // Each distinct note (instrument, pitch, length) is rendered once into a small sample and reused: building a
+  // fresh synth for every one of a song's hundreds of notes made phones take minutes before the first sound.
+  const SRATE = 22050; // everything is softened below ~6 kHz, so this rate loses nothing audible
+  const voiceCache = new Map();
+  function sampleOf(key, secs, draw, cutoff) {
+    if (!voiceCache.has(key)) {
+      voiceCache.set(key, (async () => {
+        const c = new OAC(1, Math.ceil(secs * SRATE), SRATE);
+        const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cutoff; lp.connect(c.destination);
+        draw(c, lp);
+        return (await renderCtx(c)).getChannelData(0);
+      })());
+      if (voiceCache.size > 260) voiceCache.delete(voiceCache.keys().next().value); // keep memory bounded
+    }
+    return voiceCache.get(key);
+  }
+  const ring = {
+    piano: (m) => 2.0 + 3.2 * Math.pow(0.965, m - 48),
+    box: (m) => 1.3 + 1.6 * Math.pow(0.97, m - 72),
+    kalimba: (m) => 1.9 + 2.4 * Math.pow(0.97, m - 60),
+    harp: (m) => 2.5 + 4.2 * Math.pow(0.965, m - 48),
+  };
   async function renderMusic(track0, inst) {
     const track = Object.assign({}, track0, arrange(track0));
-    const box = inst === 'box';
     // a lullaby wants to be slow, soft and spacious: ~8% slower, long dark reverb, rounded attacks
-    const SR = 32000, spb = 60 / (track.bpm * 0.92), L = track.beats * spb, tail = 10;
-    const Ls = Math.round(L * SR);
-    const ctx = new OAC(2, Ls + Math.round(tail * SR), SR);
+    const SR = SRATE, spb = 60 / (track.bpm * 0.92), L = track.beats * spb, tail = 10;
+    const Ls = Math.round(L * SR), N = Ls + Math.round(tail * SR);
+    const cutoff = inst === 'box' ? 6000 : inst === 'kalimba' ? 4500 : inst === 'harp' ? 5000 : WINDS[inst] ? 5500 : 3000;
+    const level = (track.vel || 0.2) / 0.2;
+    const jobs = []; // [key, secs, draw, cutoff, time, gain]
+    const pluck = (kind, voice, m, t, gain) => jobs.push([`${kind}:${m}:${cutoff}`, ring[kind](m), (c, d) => voice(c, d, m, 0, 1), cutoff, t, gain]);
+    const padJob = (c, t, dur) => { const q = Math.max(0.5, Math.round(dur * 2) / 2); jobs.push([`pad:${c}:${q}`, q + 2.8, (cx, d) => pad(cx, d, chordMidi(c), 0, q), 1100, t, 1]); };
+    const at = (b) => b * spb + 0.05;
+    const medianOf = (notes) => { const ms = notes.map((n) => n[0]).sort((a, b) => a - b); return ms[Math.floor(ms.length / 2)] || 72; };
+    if (inst === 'box') {
+      // a real music box: everything sits up high on the comb, bass notes are plucked too, no sustained pads
+      const up = medianOf(track.notes) < 77 ? 12 : 0;
+      track.notes.forEach(([m, b, v]) => pluck('box', tine, Math.min(98, m + up), at(b), 0.2 * level * v));
+      track.chords.forEach(([b, d, c, pass]) => { if (!pass) pluck('box', tine, chordMidi(c)[0] + 24, at(b), 0.13 * level); });
+    } else if (inst === 'kalimba') {
+      // a 17-tine kalimba lives around C4–E6: keep the tune there, pluck the chord roots on the low tines
+      const md = medianOf(track.notes), shift = md < 67 ? 12 : md > 84 ? -12 : 0;
+      track.notes.forEach(([m, b, v]) => pluck('kalimba', kalimba, Math.min(88, m + shift), at(b), 0.2 * level * v));
+      track.chords.forEach(([b, d, c, pass]) => { if (pass) return; let r = chordMidi(c)[0] + 12; while (r < 55) r += 12; pluck('kalimba', kalimba, r, at(b), 0.11 * level); });
+    } else if (WINDS[inst]) {
+      // the flute sings the tune; a soft pad and, on the second pass, a gentle plucked accompaniment
+      const o = WINDS[inst];
+      const mel = track.notes.filter((n) => n[3] === 'm').sort((p, q) => p[1] - q[1]);
+      const shift = Math.round((o.median - medianOf(mel)) / 12) * 12;
+      mel.forEach(([m, b, v], i) => {
+        let j = i + 1; while (j < mel.length && mel[j][1] <= b + 0.01) j++;
+        const gap = j < mel.length ? mel[j][1] - b : 2;
+        const len = Math.max(0.25, Math.min(4, Math.round(Math.min(gap, 3) * spb * 0.95 * 4) / 4));
+        const mm = m + shift;
+        jobs.push([`${inst}:${mm}:${len}`, len + o.rel + 0.1, (c, d) => wind(c, d, mm, 0, len, 1, o), cutoff, at(b), 0.16 * level * v]);
+      });
+      track.notes.forEach(([m, b, v, role]) => { if (role === 'a') pluck('harp', harp, m, at(b), 0.1 * level * v); });
+      track.chords.forEach(([b, d, c, pass]) => { if (!pass) padJob(c, at(b), d * spb); });
+    } else if (inst === 'harp') {
+      track.notes.forEach(([m, b, v]) => pluck('harp', harp, m, at(b), 0.2 * level * v));
+      // first pass: each chord is rolled upward from the bass, the way a harpist spreads it
+      track.chords.forEach(([b, d, c, pass]) => {
+        if (pass) return;
+        chordMidi(c).forEach((m, i) => pluck('harp', harp, i === 0 ? m : m - 12 + (m - 12 < 50 ? 12 : 0), at(b) + i * 0.045, (i === 0 ? 0.12 : 0.08) * level));
+      });
+    } else {
+      track.notes.forEach(([m, b, v]) => pluck('piano', piano, m, at(b), 0.2 * level * v));
+      track.chords.forEach(([b, d, c, pass]) => { if (!pass) padJob(c, at(b), d * spb); });
+    }
+    // render the distinct samples, then lay every note into one buffer
+    const mix = new Float32Array(N);
+    const local = new Map();
+    for (const [key, secs, draw, cut] of jobs) if (!local.has(key)) local.set(key, await sampleOf(key, secs, draw, cut));
+    for (const [key, , , , t, gain] of jobs) {
+      const data = local.get(key);
+      const o = Math.round(t * SR), n = Math.min(data.length, N - o);
+      for (let i = 0; i < n; i++) mix[o + i] += data[i] * gain;
+    }
+    // one pass through the room: dry + long dark reverb
+    const ctx = new OAC(2, N, SR);
+    const src = ctx.createBufferSource(); const mb = ctx.createBuffer(1, N, SR); mb.getChannelData(0).set(mix); src.buffer = mb;
     const master = ctx.createGain(); master.connect(ctx.destination);
     const verb = ctx.createConvolver(); verb.buffer = impulse(ctx, 6.5);
     const verbTone = ctx.createBiquadFilter(); verbTone.type = 'lowpass'; verbTone.frequency.value = 3200;
     const wet = ctx.createGain(); wet.gain.value = 0.95; verb.connect(verbTone); verbTone.connect(wet); wet.connect(master);
     const dry = ctx.createGain(); dry.gain.value = 0.5; dry.connect(master);
-    const bellBus = ctx.createBiquadFilter(); bellBus.type = 'lowpass'; bellBus.frequency.value = box ? 6000 : inst === 'kalimba' ? 4500 : inst === 'harp' ? 5000 : WINDS[inst] ? 5500 : 3000;
-    bellBus.connect(dry); bellBus.connect(verb);
-    const padBus = ctx.createBiquadFilter(); padBus.type = 'lowpass'; padBus.frequency.value = 1100;
-    padBus.connect(dry); padBus.connect(verb);
-    const level = (track.vel || 0.2) / 0.2;
-    if (box) {
-      // a real music box: everything sits up high on the comb, bass notes are plucked too, no sustained pads
-      const ms = track.notes.map((n) => n[0]).sort((a, b) => a - b), median = ms[Math.floor(ms.length / 2)] || 72;
-      const up = median < 77 ? 12 : 0;
-      track.notes.forEach(([m, b, v]) => tine(ctx, bellBus, Math.min(98, m + up), b * spb + 0.05, 0.2 * level * v));
-      track.chords.forEach(([b, d, c, pass]) => { if (pass) return; const root = chordMidi(c)[0]; tine(ctx, bellBus, root + 24, b * spb + 0.05, 0.13 * level); });
-    } else if (inst === 'kalimba') {
-      // a 17-tine kalimba lives around C4–E6: keep the tune there, pluck the chord roots on the low tines
-      const ms = track.notes.map((n) => n[0]).sort((a, b) => a - b), median = ms[Math.floor(ms.length / 2)] || 72;
-      const shift = median < 67 ? 12 : median > 84 ? -12 : 0;
-      track.notes.forEach(([m, b, v]) => kalimba(ctx, bellBus, Math.min(88, m + shift), b * spb + 0.05, 0.2 * level * v));
-      track.chords.forEach(([b, d, c, pass]) => { if (pass) return; const root = chordMidi(c)[0]; let r = root + 12; while (r < 55) r += 12; kalimba(ctx, bellBus, r, b * spb + 0.05, 0.11 * level); });
-    } else if (WINDS[inst]) {
-      // the flute sings the tune; a soft pad and, on the second pass, a gentle plucked accompaniment
-      const o = WINDS[inst];
-      const mel = track.notes.filter((n) => n[3] === 'm').sort((p, q) => p[1] - q[1]);
-      const ms = mel.map((n) => n[0]).sort((a, b) => a - b), median = ms[Math.floor(ms.length / 2)] || 72;
-      const shift = Math.round((o.median - median) / 12) * 12;
-      mel.forEach(([m, b, v], i) => {
-        let j = i + 1; while (j < mel.length && mel[j][1] <= b + 0.01) j++;
-        const gap = j < mel.length ? mel[j][1] - b : 2;
-        wind(ctx, bellBus, m + shift, b * spb + 0.05, Math.min(gap, 3) * spb * 0.95, 0.16 * level * v, o);
-      });
-      track.notes.forEach(([m, b, v, role]) => { if (role === 'a') harp(ctx, bellBus, m, b * spb + 0.05, 0.1 * level * v); });
-      track.chords.forEach(([b, d, c, pass]) => { if (!pass) pad(ctx, padBus, chordMidi(c), b * spb + 0.05, d * spb); });
-    } else if (inst === 'harp') {
-      track.notes.forEach(([m, b, v]) => harp(ctx, bellBus, m, b * spb + 0.05, 0.2 * level * v));
-      // first pass: each chord is rolled upward from the bass, the way a harpist spreads it
-      track.chords.forEach(([b, d, c, pass]) => {
-        if (pass) return;
-        const ch = chordMidi(c); ch.forEach((m, i) => harp(ctx, bellBus, i === 0 ? m : m - 12 + (m - 12 < 50 ? 12 : 0), b * spb + 0.05 + i * 0.045, (i === 0 ? 0.12 : 0.08) * level));
-      });
-    } else {
-      track.notes.forEach(([m, b, v]) => piano(ctx, bellBus, m, b * spb + 0.05, 0.2 * level * v));
-      track.chords.forEach(([b, d, c, pass]) => { if (!pass) pad(ctx, padBus, chordMidi(c), b * spb + 0.05, d * spb); });
-    }
+    src.connect(dry); src.connect(verb); src.start(0);
     const buf = await renderCtx(ctx);
     const chs = [buf.getChannelData(0), buf.getChannelData(1)].map((d) => {
       const out = d.slice(0, Ls);
       for (let i = Ls; i < d.length && i - Ls < Ls; i++) out[i - Ls] += d[i]; // fold the tail onto the start: seamless loop
       return out;
     });
-    normalizePeak(chs, 0.55);
+    normalizePeak(chs, 0.78);
     return wav(chs, SR);
   }
   function renderAmb(kind) {
@@ -1063,13 +1097,14 @@ input[type="range"] { width: 100%; accent-color: var(--gold); }
     const key = queue[qi];
     musicEl.loop = queue.length === 1;
     $('#now').hidden = false;
-    $('#nowTitle').textContent = TRACKS[key].title;
+    $('#nowTitle').textContent = TRACKS[key].title + ' · 준비 중';
     $('#nextBtn').hidden = queue.length < 2;
     switching = true;
     try {
       const url = await getUrl('music', key);
       if (!state.playing || token !== playToken) return; // a newer song was picked meanwhile
       await setAndPlay(musicEl, url);
+      $('#nowTitle').textContent = TRACKS[key].title;
     } catch (e) {
       if (token === playToken && state.playing && tries < queue.length) { setTimeout(() => playIndex(qi + 1, tries + 1).catch(() => {}), 2000); return; }
       throw e;
